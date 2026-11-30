@@ -1,5 +1,15 @@
 # Weryfikacja — Zegar HTC
 
+## Aktualizacja 1.6.0 — 30.11.2026
+
+- Release i oba warianty EXE 1.6.0: kompilacja poprawna.
+- 61 testów logiki, 44 izolowane sprawdzenia WPF, 7 testów instalatora i 3 testy zabezpieczeń pakowania: 115 lokalnych sprawdzeń.
+- Regresje: niezależne krycie tła, kart i cyfr, zero krycia tła, pełny podgląd, ukrywanie elementów i dopasowanie wysokości, pasek minutnika, AM/PM przy ukrytej dacie, nowe profile i migracja starszych ustawień.
+- Przyciąganie sprawdzono testami geometrii, w tym na monitorze o ujemnych współrzędnych; fizyczne przeciąganie między monitorami o różnym DPI wymaga oddzielnego sprawdzenia sprzętowego.
+- Rendery WPF obejmują wszystkie trzy motywy, ustawienia i zegar bez tła z aktywnym minutnikiem.
+- Zachowano dotychczasową politykę autostartu i zapisu ustawień.
+
+
 ## Aktualizacja 1.5.1 — 12.11.2026
 
 - Release: 0 błędów, 0 ostrzeżeń.

@@ -19,7 +19,7 @@ try
     var loaded = store.Load();
     Check(loaded.City == "Łódź" && loaded.Scale == 1.25 && loaded.Locked && loaded.Topmost && loaded.Left == -1200 && loaded.RefreshMinutes == 30, "Trwałość ustawień i polskich znaków");
     loaded.Scale = double.NaN; loaded.Opacity = -5; loaded.Latitude = 999; loaded.RefreshMinutes = 0; loaded.Normalize();
-    Check(loaded.Scale == 1 && loaded.Opacity == .4 && loaded.Latitude == 52.2297 && loaded.RefreshMinutes == 5, "Walidacja zakresów ustawień");
+    Check(loaded.Scale == 1 && loaded.Opacity == 0 && loaded.Latitude == 52.2297 && loaded.RefreshMinutes == 5, "Walidacja zakresów ustawień");
 
     var handler = new StubHandler();
     using var client = new HttpClient(handler);
@@ -129,7 +129,17 @@ try
     store.Save(preferences);var roundtrip=store.Load();
     Check(roundtrip.Compact && roundtrip.TemperatureUnit=="F" && roundtrip.Favorites[0].Name=="Gliwice" && roundtrip.Profiles[0].Name=="Noc","Trwałość trybu, jednostek, ulubionych i profili");
     var badProfile=new AppearanceProfile("Zły","bad","bad","",double.NaN,-1,5,true).Normalized();
-    Check(badProfile.BackgroundColor=="#171E2B" && badProfile.Scale==1 && badProfile.Opacity==.4 && badProfile.TextOpacity==1,"Profile walidują kolory i zakresy");
+    Check(badProfile.BackgroundColor=="#171E2B" && badProfile.Scale==1 && badProfile.Opacity==0 && badProfile.TextOpacity==1,"Profile walidują kolory i zakresy");
+    var appearanceSettings=new WidgetSettings {ClockStyle="analog",Opacity=0,CardOpacity=.35,ShowHeader=false,ShowDate=false,ShowWeather=false,SnapToEdges=false};
+    appearanceSettings.Profiles.Add(AppearanceProfile.Capture("Analog",appearanceSettings));
+    store.Save(appearanceSettings);var savedAppearance=store.Load();
+    Check(savedAppearance.ClockStyle=="analog" && savedAppearance.Opacity==0 && savedAppearance.CardOpacity==.35 && !savedAppearance.ShowWeather && !savedAppearance.ShowDate && !savedAppearance.ShowHeader && !savedAppearance.SnapToEdges,"Nowy wygląd i ukryte elementy przetrwają zapis oraz restart");
+    Check(savedAppearance.Profiles[0].ClockStyle=="analog" && savedAppearance.Profiles[0].CardOpacity==.35 && !savedAppearance.Profiles[0].ShowWeather,"Profile obejmują motyw, krycie kart i widoczność elementów");
+    File.WriteAllText(path,"""{"Profiles":[{"Name":"Old","BackgroundColor":"#171E2B","FontColor":"","FontFamily":"","Scale":1,"Opacity":0.7,"TextOpacity":1,"Compact":false}]}""");
+    var legacy=store.Load();
+    Check(legacy.ClockStyle=="flip" && legacy.CardOpacity==1 && legacy.ShowWeather && legacy.ShowDate && legacy.ShowHeader && legacy.Profiles[0].CardOpacity==1 && legacy.Profiles[0].ShowWeather && legacy.Profiles[0].ClockStyle=="flip","Starsze ustawienia i profile zachowują pełne karty oraz dotychczasowy wygląd");
+    appearanceSettings.ClockStyle="unknown";appearanceSettings.CardOpacity=double.NaN;appearanceSettings.Opacity=double.PositiveInfinity;appearanceSettings.Normalize();
+    Check(appearanceSettings.ClockStyle=="flip" && appearanceSettings.CardOpacity==1 && appearanceSettings.Opacity==1,"Nieprawidłowy motyw i krycie mają bezpieczne wartości domyślne");
     var reminder=new ReminderState();var fixedNow=new DateTimeOffset(2026,11,12,10,0,0,TimeSpan.Zero);
     reminder.StartTimer(25,fixedNow);
     Check(!reminder.Tick(fixedNow.AddMinutes(24)) && reminder.Tick(fixedNow.AddHours(2)) && !reminder.Tick(fixedNow.AddHours(3)),"Minutnik wyzwala się raz i nadrabia uśpienie");

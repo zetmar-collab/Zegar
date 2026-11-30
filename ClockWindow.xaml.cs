@@ -17,6 +17,22 @@ namespace Zegar;
 
 public partial class ClockWindow : Window
 {
+    private Grid Root => View.Root;
+    private Border Shell => View.Shell;
+    private TextBlock Hours => View.Hours;
+    private TextBlock Minutes => View.Minutes;
+    private TextBlock DateLabel => View.DateLabel;
+    private TextBlock PeriodLabel => View.PeriodLabel;
+    private TextBlock LockMark => View.LockMark;
+    private TextBlock HeaderLabel => View.HeaderLabel;
+    private TextBlock CelsiusLabel => View.CelsiusLabel;
+    private TextBlock CityLabel => View.CityLabel;
+    private TextBlock ConditionLabel => View.ConditionLabel;
+    private TextBlock DetailsLabel => View.DetailsLabel;
+    private TextBlock TemperatureLabel => View.TemperatureLabel;
+    private TextBlock StatusLabel => View.StatusLabel;
+    private Button ForecastButton => View.ForecastButton;
+    private WeatherImage WeatherIcon => View.WeatherIcon;
     private readonly SettingsStore store;
     private WidgetSettings settings;
     private readonly HttpClient http;
@@ -46,6 +62,10 @@ public partial class ClockWindow : Window
     internal ClockWindow(SettingsStore store, HttpClient http, WeatherCacheStore cache, IStartupSettings? startup = null)
     {
         InitializeComponent();
+        View.Resources = Resources;
+        View.ForecastRequested += OpenForecast;
+        View.ReminderRequested += (_,_)=>ShowReminder();
+        View.AttributionRequested += OpenAttribution;
         this.store = store; this.http = http; this.cache = cache;
         this.startup = startup ?? new WindowsStartupSettings();
         settings = store.Load();
@@ -96,16 +116,9 @@ public partial class ClockWindow : Window
     }
     private void UpdateClock()
     {
-        var now = DateTime.Now;
-        Hours.Text = ClockFormat.Hour(now, settings.Use24HourClock);
-        Minutes.Text = now.ToString("mm", CultureInfo.InvariantCulture);
-        DateLabel.Text = ClockFormat.Date(now, settings.Language);
-        PeriodLabel.Text = ClockFormat.Period(now, settings.Use24HourClock);
-        PeriodLabel.Visibility = settings.Use24HourClock || settings.Compact ? Visibility.Collapsed : Visibility.Visible;
-        LockMark.Text=settings.Compact
-            ? (settings.Use24HourClock?"24 H":ClockFormat.Period(now,false))+(settings.Locked?" · "+T("Blokada"):"")
-            : settings.Locked?T("POŁOŻENIE ZABLOKOWANE"):settings.Use24HourClock?"24 H":"12 H";
-        LockMark.ToolTip=settings.Locked?T("POŁOŻENIE ZABLOKOWANE"):null;
+        View.UpdateClock(settings, DateTime.Now);
+        double height = Root.Height * settings.Scale;
+        if (Math.Abs(Height-height) > .1) { Height=height; if(IsLoaded) EnsureVisible(); }
     }
     private ContextMenu CreateMenu()
     {
@@ -132,6 +145,15 @@ public partial class ClockWindow : Window
         var locked = new MenuItem { Header = T("Zablokuj położenie"), IsCheckable = true };
         locked.Click += (_, _) => { settings.Locked = locked.IsChecked; ApplySettings(); TrySave(); };
         menu.Items.Add(locked);
+        var corners = new MenuItem { Header=T("Ustaw w rogu ekranu") };
+        foreach (var corner in new[] { "Lewy górny", "Prawy górny", "Lewy dolny", "Prawy dolny" })
+        {
+            int index = corners.Items.Count;
+            var item = new MenuItem { Header=T(corner) };
+            item.Click += (_,_)=> { WindowPlacement.MoveToCorner(this,index); RememberPosition(); TrySave(); };
+            corners.Items.Add(item);
+        }
+        menu.Items.Add(corners);
         var onTop = new MenuItem { Header = T("Zawsze na wierzchu"), IsCheckable = true };
         onTop.Click += (_, _) => { settings.Topmost = onTop.IsChecked; ApplySettings(); TrySave(); };
         menu.Items.Add(onTop);
@@ -239,22 +261,10 @@ public partial class ClockWindow : Window
     private void ApplySettings()
     {
         settings.Normalize();
+        View.Configure(settings, DateTime.Now);
         ApplyColor();
-        var font = new FontFamily(string.IsNullOrEmpty(settings.FontFamily) ? "Segoe UI" : settings.FontFamily);
-        System.Windows.Documents.TextElement.SetFontFamily(Root, font);
-        Hours.FontFamily = Minutes.FontFamily = string.IsNullOrEmpty(settings.FontFamily) ? new FontFamily("Arial") : font;
         Root.LayoutTransform = new ScaleTransform(settings.Scale, settings.Scale);
-        double baseWidth=settings.Compact?320:420,baseHeight=settings.Compact?252:382;
-        Root.Width=baseWidth;Root.Height=baseHeight;Width=baseWidth*settings.Scale;Height=baseHeight*settings.Scale;
-        WidgetContent.RowDefinitions[0].Height=new GridLength(settings.Compact?18:24);
-        WidgetContent.RowDefinitions[1].Height=new GridLength(settings.Compact?100:146);
-        WidgetContent.RowDefinitions[2].Height=new GridLength(settings.Compact?0:39);
-        DateLabel.Visibility=PeriodLabel.Visibility=settings.Compact?Visibility.Collapsed:Visibility.Visible;
-        ConditionLabel.Visibility=DetailsLabel.Visibility=ForecastButton.Visibility=settings.Compact?Visibility.Collapsed:Visibility.Visible;
-        WeatherIcon.Width=settings.Compact?44:66;WeatherIcon.Height=settings.Compact?44:64;
-        CelsiusLabel.Visibility=settings.Compact?Visibility.Collapsed:Visibility.Visible;
-        TemperatureLabel.FontSize=settings.Compact?30:37;
-        StatusLabel.MaxWidth=settings.Compact?160:255;
+        Width = Root.Width * settings.Scale; Height = Root.Height * settings.Scale;
         Opacity = 1; Topmost = settings.Topmost;
         Left = settings.Left; Top = settings.Top;
         CityLabel.Text = settings.City; CityLabel.ToolTip = settings.City;
@@ -269,32 +279,7 @@ public partial class ClockWindow : Window
     }
     private void ApplyColor()
     {
-        var background = (Color)ColorConverter.ConvertFromString(settings.BackgroundColor);
-        static Color Blend(Color a, Color b, double amount) => Color.FromRgb(
-            (byte)(a.R + (b.R - a.R) * amount), (byte)(a.G + (b.G - a.G) * amount), (byte)(a.B + (b.B - a.B) * amount));
-        bool light = Appearance.IsLight(background);
-        lightBackground = light;
-        var primary = Appearance.TextColor(settings.BackgroundColor, settings.FontColor);
-        bool customText = !string.IsNullOrEmpty(settings.FontColor);
-        Resources["ThemePrimary"] = new SolidColorBrush(primary) { Opacity = settings.TextOpacity };
-        Resources["ThemeSecondary"] = new SolidColorBrush(customText ? primary : Blend(primary, background, .12)) { Opacity = settings.TextOpacity };
-        Resources["ThemeMuted"] = new SolidColorBrush(customText ? primary : Blend(primary, background, .20)) { Opacity = settings.TextOpacity };
-        Resources["ThemeDigits"] = new SolidColorBrush(customText ? primary : Color.FromRgb(34, 38, 45)) { Opacity = settings.TextOpacity };
-        Resources["ThemeLine"] = new SolidColorBrush(Blend(light ? Colors.Black : Colors.White, background, .75));
-        bool darkCards = customText && Appearance.IsLight(primary);
-        Resources["Card"] = new LinearGradientBrush(new GradientStopCollection
-        {
-            new(darkCards ? Color.FromRgb(56, 62, 74) : Colors.White, 0),
-            new(darkCards ? Color.FromRgb(43, 48, 60) : Color.FromRgb(242, 241, 238), .49),
-            new(darkCards ? Color.FromRgb(25, 29, 39) : Color.FromRgb(212, 213, 215), .5),
-            new(darkCards ? Color.FromRgb(44, 50, 62) : Color.FromRgb(250, 250, 247), 1)
-        }, new Point(0, 0), new Point(0, 1));
-        Shell.BorderBrush = (System.Windows.Media.Brush)Resources["ThemeLine"];
-        Shell.Background = new LinearGradientBrush(new GradientStopCollection
-        {
-            new(Blend(background, Colors.White, .13), 0), new(background, .55), new(Blend(background, Colors.Black, .3), 1)
-        }, new Point(0, 0), new Point(.7, 1));
-        Shell.Background.Opacity = settings.Opacity;
+        lightBackground = Appearance.IsLight((Color)ColorConverter.ConvertFromString(settings.BackgroundColor));
         UpdateWeatherIconColor();
     }
     private void UpdateWeatherIconColor()
@@ -316,7 +301,7 @@ public partial class ClockWindow : Window
         if (WindowPlacement.Position(this) is Point point) { settings.PhysicalLeft = point.X; settings.PhysicalTop = point.Y; }
     }
     protected override void OnSourceInitialized(EventArgs e)
-    { base.OnSourceInitialized(e); WindowPlacement.Restore(this, settings.PhysicalLeft, settings.PhysicalTop); }
+    { base.OnSourceInitialized(e); WindowPlacement.Restore(this, settings.PhysicalLeft, settings.PhysicalTop); WindowPlacement.EnableSnapping(this,()=>settings.SnapToEdges && !settings.Locked); }
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
     { base.OnDpiChanged(oldDpi,newDpi); Dispatcher.InvokeAsync(() => { EnsureVisible(); RememberPosition(); TrySave(); }); }
     public void ShowWidget()
@@ -336,7 +321,7 @@ public partial class ClockWindow : Window
     {
         if (settings.Locked || e.ChangedButton != MouseButton.Left) return;
         if (e.OriginalSource is System.Windows.Documents.Run || e.OriginalSource is System.Windows.Documents.Hyperlink || WindowPlacement.IsButton(e.OriginalSource as DependencyObject)) return;
-        DragMove(); RememberPosition(); TrySave();
+        DragMove(); if(settings.SnapToEdges) WindowPlacement.Snap(this); EnsureVisible(); RememberPosition(); TrySave();
     }
     private async Task RefreshWeatherAsync()
     {

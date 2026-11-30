@@ -29,6 +29,12 @@ public sealed class WidgetSettings
     public double Scale { get; set; } = 1;
     public double Opacity { get; set; } = 1;
     public double TextOpacity { get; set; } = 1;
+    public double CardOpacity { get; set; } = 1;
+    public string ClockStyle { get; set; } = "flip";
+    public bool ShowHeader { get; set; } = true;
+    public bool ShowDate { get; set; } = true;
+    public bool ShowWeather { get; set; } = true;
+    public bool SnapToEdges { get; set; } = true;
     public double? PhysicalLeft { get; set; }
     public double? PhysicalTop { get; set; }
     public string BackgroundColor { get; set; } = "#171E2B";
@@ -53,7 +59,9 @@ public sealed class WidgetSettings
         if (!double.IsFinite(Left)) Left = 80;
         if (!double.IsFinite(Top)) Top = 80;
         Scale = double.IsFinite(Scale) ? Math.Clamp(Scale, .65, 1.6) : 1;
-        Opacity = double.IsFinite(Opacity) ? Math.Clamp(Opacity, .4, 1) : 1;
+        Opacity = double.IsFinite(Opacity) ? Math.Clamp(Opacity, 0, 1) : 1;
+        CardOpacity = double.IsFinite(CardOpacity) ? Math.Clamp(CardOpacity, 0, 1) : 1;
+        if (ClockStyle is not ("flip" or "analog" or "minimal")) ClockStyle = "flip";
         TextOpacity = double.IsFinite(TextOpacity) ? Math.Clamp(TextOpacity, .4, 1) : 1;
         if (PhysicalLeft is not double x || PhysicalTop is not double y || !double.IsFinite(x) || !double.IsFinite(y))
         { PhysicalLeft = PhysicalTop = null; }

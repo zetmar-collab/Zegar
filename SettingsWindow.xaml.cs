@@ -33,6 +33,7 @@ public partial class SettingsWindow : Window
     private readonly string? recoveryNotice;
     public Func<WidgetSettings, bool, Task<string?>>? CommitSettingsAsync { get; set; }
     private bool saving;
+    private readonly System.Windows.Threading.DispatcherTimer previewTimer = new() { Interval=TimeSpan.FromSeconds(1) };
     public SettingsWindow(WidgetSettings settings, WeatherService weather, string? recoveryNotice = null, bool? startupEnabled = null)
     {
         InitializeComponent(); this.settings = settings.Clone(); this.weather = weather; this.recoveryNotice = recoveryNotice;
@@ -59,12 +60,18 @@ public partial class SettingsWindow : Window
         StartupInput.IsChecked = startupEnabled ?? Autostart.Enabled;
         TopmostInput.IsChecked = settings.Topmost; LockInput.IsChecked = settings.Locked;
         CompactInput.IsChecked = settings.Compact;
+        ShowHeaderInput.IsChecked=settings.ShowHeader;ShowDateInput.IsChecked=settings.ShowDate;ShowWeatherInput.IsChecked=settings.ShowWeather;
+        SnapInput.IsChecked=settings.SnapToEdges;
+        CardOpacityInput.Value=settings.CardOpacity*100;
+        ClockStyleInput.SelectedIndex=settings.ClockStyle switch { "analog"=>1,"minimal"=>2,_=>0 };
         TemperatureInput.SelectedIndex = settings.TemperatureUnit == "F" ? 1 : 0;
         WindInput.SelectedIndex = settings.WindUnit switch { "ms"=>1,"mph"=>2,_=>0 };
         RefreshCollections();
         ready = true;
         ApplyLanguage();
-        Closed += (_, _) => { search?.Cancel(); };
+        previewTimer.Tick += (_,_) => { var preview=PreviewSettings(); PreviewWidget.UpdateClock(preview,DateTime.Now); };
+        Loaded += (_,_) => previewTimer.Start();
+        Closed += (_, _) => { search?.Cancel(); previewTimer.Stop(); };
         Loaded += (_,_)=>LanguageInput.Focus();
         Closing += (_,args)=>{if(saving) args.Cancel=true;};
     }
@@ -103,9 +110,9 @@ public partial class SettingsWindow : Window
     }
     private void PlaceSelected(object sender, SelectionChangedEventArgs e) => selected = Places.SelectedItem as Place;
     private void ScaleChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    { if (ScaleLabel != null) ScaleLabel.Text = $"{e.NewValue:0}%"; if (ready) ScaleWasEdited = true; }
+    { if (ScaleLabel != null) ScaleLabel.Text = $"{e.NewValue:0}%"; if (ready) { ScaleWasEdited = true; UpdateFontPreview(); } }
     private void OpacityChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    { if (OpacityLabel != null) OpacityLabel.Text = $"{e.NewValue:0}% {T("widoczności")}"; if (ready) UpdateFontPreview(); }
+    { if (OpacityLabel != null) OpacityLabel.Text = $"{e.NewValue:0}%"; if (ready) UpdateFontPreview(); }
     private async void Save(object sender, RoutedEventArgs e)
     {
         if(saving) return;
@@ -160,6 +167,10 @@ public partial class SettingsWindow : Window
         settings.FontFamily=FontInput.SelectedItem is string family && family!=DefaultFont ? family : "";
         settings.Scale=ScaleInput.Value/100;settings.Opacity=OpacityInput.Value/100;settings.TextOpacity=TextOpacityInput.Value/100;
         settings.Compact=CompactInput.IsChecked==true;
+        settings.CardOpacity=CardOpacityInput.Value/100;
+        settings.ClockStyle=ClockStyleInput.SelectedIndex switch { 1=>"analog",2=>"minimal",_=>"flip" };
+        settings.ShowHeader=ShowHeaderInput.IsChecked==true;settings.ShowDate=ShowDateInput.IsChecked==true;settings.ShowWeather=ShowWeatherInput.IsChecked==true;
+        settings.SnapToEdges=SnapInput.IsChecked==true;
     }
     private void SaveProfile(object sender, RoutedEventArgs e)
     {
@@ -178,6 +189,9 @@ public partial class SettingsWindow : Window
         { var updated=fonts.ToList();updated.Add(profile.FontFamily);FontInput.ItemsSource=updated; }
         FontInput.SelectedItem=string.IsNullOrEmpty(profile.FontFamily)?DefaultFont:profile.FontFamily;
         ScaleInput.Value=profile.Scale*100;OpacityInput.Value=profile.Opacity*100;TextOpacityInput.Value=profile.TextOpacity*100;CompactInput.IsChecked=profile.Compact;
+        CardOpacityInput.Value=profile.CardOpacity*100;
+        ClockStyleInput.SelectedIndex=profile.ClockStyle switch { "analog"=>1,"minimal"=>2,_=>0 };
+        ShowHeaderInput.IsChecked=profile.ShowHeader;ShowDateInput.IsChecked=profile.ShowDate;ShowWeatherInput.IsChecked=profile.ShowWeather;
         ProfileNameInput.Text=profile.Name;UpdateColorSwatch();
     }
     private void RemoveProfile(object sender, RoutedEventArgs e)
@@ -214,23 +228,39 @@ public partial class SettingsWindow : Window
     private void ResetColor(object sender, RoutedEventArgs e)
     { backgroundColor = "#171E2B"; UpdateColorSwatch(); }
     private void FontChanged(object sender, SelectionChangedEventArgs e) => UpdateFontPreview();
+    private WidgetSettings PreviewSettings()
+    {
+        var preview=settings.Clone();
+        preview.BackgroundColor=backgroundColor;preview.FontColor=fontColor;
+        preview.FontFamily=FontInput.SelectedItem is string family && family!=DefaultFont?family:"";
+        preview.Scale=ScaleInput.Value/100;preview.Opacity=OpacityInput.Value/100;preview.TextOpacity=TextOpacityInput.Value/100;
+        preview.CardOpacity=CardOpacityInput.Value/100;
+        preview.ClockStyle=ClockStyleInput.SelectedIndex switch { 1=>"analog",2=>"minimal",_=>"flip" };
+        preview.Compact=CompactInput.IsChecked==true;
+        preview.ShowHeader=ShowHeaderInput.IsChecked==true;preview.ShowDate=ShowDateInput.IsChecked==true;preview.ShowWeather=ShowWeatherInput.IsChecked==true;
+        preview.Language=language;preview.Use24HourClock=ClockFormatInput.SelectedIndex==0;
+        preview.TemperatureUnit=TemperatureInput.SelectedIndex==1?"F":"C";
+        preview.WindUnit=WindInput.SelectedIndex switch { 1=>"ms",2=>"mph",_=>"kmh" };
+        return preview;
+    }
     private void UpdateFontPreview()
     {
-        if (FontPreview == null) return;
-        var text = Appearance.TextColor(backgroundColor, fontColor);
-        FontColorSwatch.Background = new SolidColorBrush(text);
-        FontColorSwatch.ToolTip = string.IsNullOrEmpty(fontColor) ? T("Automatyczny") : fontColor;
-        FontPreviewBackground.Background = Appearance.Background((Color)ColorConverter.ConvertFromString(backgroundColor));
-        FontPreviewBackground.Background.Opacity = OpacityInput.Value >= 40 ? OpacityInput.Value / 100 : 1;
-        FontPreview.Foreground = new SolidColorBrush(text);
-        FontPreview.Opacity = TextOpacityInput.Value >= 40 ? TextOpacityInput.Value / 100 : 1;
-        FontPreview.FontFamily = new FontFamily(FontInput.SelectedItem is string family && family != DefaultFont ? family : "Segoe UI");
-        bool use24 = ClockFormatInput.SelectedIndex != 1;
-        FontPreview.Text = ClockFormat.Time(new DateTime(2026, 10, 26, 15, 34, 0), use24) + " · " +
-            (language == "en" ? "Monday" : "Poniedziałek") + " · 21°C";
-        double contrast = Appearance.MinimumContrast((Color)ColorConverter.ConvertFromString(backgroundColor), text, FontPreview.Opacity);
-        ContrastLabel.Text = contrast < 4.5 ? T("Niski kontrast tekstu — wybierz jaśniejszy lub ciemniejszy kolor.") : "";
+        if (!ready) return;
+        var preview=PreviewSettings();
+        var text=Appearance.TextColor(backgroundColor,fontColor);
+        FontColorSwatch.Background=new SolidColorBrush(text);
+        FontColorSwatch.ToolTip=string.IsNullOrEmpty(fontColor)?T("Automatyczny"):fontColor;
+        PreviewWidget.Configure(preview,DateTime.Now);
+        PreviewWidget.ShowSampleWeather(preview);
+        PreviewBox.Width=Math.Min(270,PreviewWidget.Root.Width*preview.Scale*.50);
+        CardOpacityLabel.Text=$"{CardOpacityInput.Value:0}%";
+        double contrast=Appearance.MinimumContrast((Color)ColorConverter.ConvertFromString(backgroundColor),text,preview.TextOpacity);
+        ContrastLabel.SetResourceReference(TextBlock.ForegroundProperty,contrast<4.5?"UiDanger":"UiMuted");
+        ContrastLabel.Text=contrast<4.5?T("Niski kontrast tekstu — wybierz jaśniejszy lub ciemniejszy kolor."):preview.Opacity<1?T("Sprawdź czytelność na swojej tapecie."):"";
     }
+    private void AppearanceChanged(object sender,RoutedEventArgs e) { if(ready) UpdateFontPreview(); }
+    private void CardOpacityChanged(object sender,RoutedPropertyChangedEventArgs<double> e) { if(ready) UpdateFontPreview(); }
+    private void NoBackground(object sender,RoutedEventArgs e) { OpacityInput.Value=0; }
     private void ChooseFontColor(object sender, RoutedEventArgs e)
     {
         var initial = Appearance.TextColor(backgroundColor, fontColor);
@@ -266,11 +296,12 @@ public partial class SettingsWindow : Window
             FontInput.ItemsSource = updatedFonts;
             FontInput.SelectedItem = wasDefault ? DefaultFont : selectedFont;
         }
-        OpacityLabel.Text = $"{OpacityInput.Value:0}% {T("widoczności")}";
+        OpacityLabel.Text = $"{OpacityInput.Value:0}%";
         SearchStatus.Text = T(Places.Items.Count > 0 ? "Wybierz właściwą miejscowość i zapisz ustawienia." : "Wpisz nazwę i wybierz miejscowość z listy.");
         SaveStatus.Text = "";
         RecoveryLabel.Text = recoveryNotice == null ? "" : T(recoveryNotice);
         TextOpacityLabel.Text = $"{TextOpacityInput.Value:0}%";
+        CompactInput.ToolTip=T("Tryb kompaktowy ukrywa datę i szczegóły pogody.");
         UpdateFontPreview();
     }
     private void LanguageChanged(object sender, SelectionChangedEventArgs e)

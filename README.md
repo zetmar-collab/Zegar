@@ -12,11 +12,11 @@ English · 12H (AM/PM):
 
 ## Pobieranie
 
-Bieżące wydanie: **1.5.1**. [Nowości i instrukcja](docs/RELEASE-1.5.1.md) · [Przegląd zmian interfejsu](docs/UI-REVIEW.md).
+Bieżące wydanie: **1.6.0**. [Nowości i instrukcja](docs/RELEASE-1.6.0.md) · [Przegląd zmian interfejsu](docs/UI-REVIEW.md).
 
 - [Gotowy Zegar.exe — Windows x64](https://github.com/zetmar-collab/Zegar/releases/latest/download/Zegar.exe)
-- [Pakiet ZIP 1.5.1 ze skryptem instalacyjnym](https://github.com/zetmar-collab/Zegar/releases/download/v1.5.1/Zegar-1.5.1-win-x64.zip)
-- [Mniejszy ZIP — wymaga .NET 10.0.15 Windows Desktop Runtime x64 lub nowszej poprawki 10.0.x](https://github.com/zetmar-collab/Zegar/releases/download/v1.5.1/Zegar-1.5.1-win-x64-framework.zip)
+- [Pakiet ZIP 1.6.0 ze skryptem instalacyjnym](https://github.com/zetmar-collab/Zegar/releases/download/v1.6.0/Zegar-1.6.0-win-x64.zip)
+- [Mniejszy ZIP — wymaga .NET 10.0.15 Windows Desktop Runtime x64 lub nowszej poprawki 10.0.x](https://github.com/zetmar-collab/Zegar/releases/download/v1.6.0/Zegar-1.6.0-win-x64-framework.zip)
 - [Wszystkie wydania](https://github.com/zetmar-collab/Zegar/releases)
 
 EXE można uruchomić bezpośrednio. Aby dodać skróty i autostart, pobierz ZIP, rozpakuj cały pakiet i uruchom poniższe polecenie w jego folderze. Kod źródłowy znajduje się w repozytorium, a pliki binarne w sekcji **Releases**. Sumy SHA-256 są dołączone do wydania w pliku `SHA256SUMS.txt`.
@@ -37,9 +37,24 @@ Skrypt kopiuje program do `%LOCALAPPDATA%\Programs\ZegarHTC` i uruchamia widżet
 
 ## Obsługa
 
+### Nowe opcje wyglądu 1.6.0
+
+- **PPM → Ustawienia → Wygląd → Motyw zegara**: Klapkowy HTC, Analogowy lub Minimalistyczny.
+- Pełny podgląd pokazuje rzeczywisty widok zegara na przykładowym tle; zmiany pozostają w edytorze do zapisania. Pogoda w podglądzie jest przykładowa.
+- **Krycie tła** i **Krycie kart zegara** działają niezależnie, w zakresie 0–100%. Przycisk **Bez tła** ustawia krycie zewnętrznego tła na 0%; cyfry i wskazówki pozostają widoczne. W motywie analogowym krycie kart reguluje wypełnienie tarczy.
+- Zakładka **Zegar** pozwala ukryć nagłówek, datę i pogodę. W trybie kompaktowym data oraz szczegóły pogody pozostają ukryte.
+- **Przyciągaj do krawędzi ekranu** pomaga ustawić widżet podczas przeciągania. Menu PPM → **Ustaw w rogu ekranu** oferuje cztery rogi bieżącego monitora.
+- Aktywny minutnik lub alarm pokazuje odliczanie na widżecie. Kliknięcie paska otwiera jego obsługę.
+- Profile wyglądu zapisują również motyw, krycie kart i widoczność elementów; wcześniejsze profile zachowują dotychczasowy wygląd.
+
+
 Wersja 1.5.1 porządkuje ustawienia w zakładkach Zegar, Pogoda i Wygląd oraz ujednolica okna pomocnicze. Opis przeglądu: [UI-REVIEW.md](docs/UI-REVIEW.md).
 
-![Ustawienia wyglądu — wersja 1.5.1](docs/images/settings-1.5.1.png)
+![Ustawienia wyglądu — wersja 1.6.0](docs/images/settings-1.6.0.png)
+
+![Zegar analogowy](docs/images/zegar-analog-1.6.0.png)
+
+![Zegar minimalistyczny](docs/images/zegar-minimal-1.6.0.png)
 
 - **Nowości 1.5.0:** tryb kompaktowy, ulubione miasta, profile wyglądu i jednostki °C/°F oraz km/h, m/s, mph w ustawieniach.
 - **Ctrl+F:** prognoza dzienna i godzinowa; **Ctrl+T:** minutnik i alarm z drzemką; **Ctrl+D:** diagnostyka i eksport raportu; **Ctrl+,:** ustawienia. Funkcje są też dostępne w menu PPM; minutnik i diagnostyka również w zasobniku.
@@ -51,7 +66,7 @@ Wersja 1.5.1 porządkuje ustawienia w zakładkach Zegar, Pogoda i Wygląd oraz u
 - Przeciągnij widżet lewym przyciskiem myszy. Położenie jest zapamiętywane.
 - **Prognoza na 3 dni**: temperatury min./maks., szansa opadów, wschód i zachód słońca w strefie miejscowości. Dane są dostępne także z lokalnego cache.
 - Prawy przycisk: **Ustawienia**, **Zablokuj położenie**, **Zawsze na wierzchu**, **Odśwież widżet**, **Uruchom ponownie**, **Zamknij**.
-- Ustawienia: miejscowość, rozmiar 65–160%, osobna widoczność tła i tekstu 40–100%, pogoda co 5–120 minut, autostart, blokada i zawsze na wierzchu. Podgląd uwzględnia gradient i ostrzega o niskim kontraście.
+- Ustawienia: miejscowość, rozmiar 65–160%, osobne krycie tła i kart 0–100% oraz widoczność tekstu 40–100%, pogoda co 5–120 minut, autostart, blokada i zawsze na wierzchu. Podgląd uwzględnia gradient i ostrzega o niskim kontraście.
 - Kolor tła: **PPM → Ustawienia → Kolor widżetu → Wybierz kolor… → Zapisz ustawienia**. Dostępny jest dowolny kolor z systemowej palety oraz przycisk „Domyślny”. Kolor jest zapamiętywany; napisy automatycznie zmieniają się na jasne lub ciemne. W trybie automatycznego koloru czcionki karty godzin zachowują jasne tło i ciemne cyfry.
 - Czcionka: **PPM → Ustawienia → Czcionka widżetu / Kolor czcionki → Zapisz ustawienia**. Lista zawiera czcionki zainstalowane w Windows i opcję „Domyślna (HTC)”. Podgląd pokazuje wybór przed zapisaniem. Wybrany kolor dotyczy cyfr, daty i opisów pogody; przy jasnych cyfrach karty automatycznie ciemnieją. „Automatyczny” przywraca dobór koloru do tła. Anulowanie nie zapisuje zmian wyglądu.
 - Okno ustawień jest modalne: pozostaje nad widżetem, blokuje jego obsługę i przyciemnia go. Zegar i pobieranie pogody nadal działają. Można zmieniać rozmiar okna ustawień lub przewijać opcje; Escape anuluje edycję.

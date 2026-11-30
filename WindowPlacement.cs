@@ -20,6 +20,53 @@ internal static class WindowPlacement
     {
         if (left.HasValue && top.HasValue) SetWindowPos(Handle(window), IntPtr.Zero, (int)left.Value, (int)top.Value, 0, 0, 0x0015);
     }
+    internal static Rect SnapBounds(Rect bounds, Rect area, double gap, double threshold)
+    {
+        double left=area.Left+gap, right=area.Right-gap-bounds.Width;
+        double top=area.Top+gap, bottom=area.Bottom-gap-bounds.Height;
+        double x=bounds.Left, y=bounds.Top;
+        if(Math.Abs(x-left)<=threshold) x=left;
+        else if(Math.Abs(x-right)<=threshold) x=right;
+        if(Math.Abs(y-top)<=threshold) y=top;
+        else if(Math.Abs(y-bottom)<=threshold) y=bottom;
+        return new Rect(x,y,bounds.Width,bounds.Height);
+    }
+    private static Rect WorkArea(Rect bounds)
+    {
+        var area=Forms.Screen.FromRectangle(new System.Drawing.Rectangle((int)bounds.X,(int)bounds.Y,(int)bounds.Width,(int)bounds.Height)).WorkingArea;
+        return new Rect(area.X,area.Y,area.Width,area.Height);
+    }
+    public static void EnableSnapping(Window window, Func<bool> enabled)
+    {
+        HwndSource.FromHwnd(Handle(window))?.AddHook((IntPtr hwnd,int message,IntPtr wparam,IntPtr lparam,ref bool handled)=>
+        {
+            if(message==0x0216 && enabled()) // WM_MOVING: adjust the proposed physical rectangle during a drag.
+            {
+                var native=Marshal.PtrToStructure<NativeRect>(lparam);
+                var bounds=new Rect(native.Left,native.Top,native.Right-native.Left,native.Bottom-native.Top);
+                double dpi=VisualTreeHelper.GetDpi(window).DpiScaleX;
+                var snapped=SnapBounds(bounds,WorkArea(bounds),12*dpi,22*dpi);
+                native.Left=(int)snapped.Left;native.Top=(int)snapped.Top;
+                native.Right=native.Left+(int)snapped.Width;native.Bottom=native.Top+(int)snapped.Height;
+                Marshal.StructureToPtr(native,lparam,false);handled=true;
+                return new IntPtr(1);
+            }
+            return IntPtr.Zero;
+        });
+    }
+    public static void Snap(Window window) => Place(window,null);
+    public static void MoveToCorner(Window window,int corner) => Place(window,corner);
+    private static void Place(Window window,int? corner)
+    {
+        if(!GetWindowRect(Handle(window),out var native))return;
+        var bounds=new Rect(native.Left,native.Top,native.Right-native.Left,native.Bottom-native.Top);
+        var area=WorkArea(bounds);double dpi=VisualTreeHelper.GetDpi(window).DpiScaleX,gap=12*dpi;
+        var target=corner.HasValue
+            ? new Rect(corner.Value%2==0?area.Left+gap:area.Right-gap-bounds.Width,corner.Value<2?area.Top+gap:area.Bottom-gap-bounds.Height,bounds.Width,bounds.Height)
+            : SnapBounds(bounds,area,gap,22*dpi);
+        target=Clamp(target,new[]{area});
+        SetWindowPos(Handle(window),IntPtr.Zero,(int)target.Left,(int)target.Top,0,0,0x0015);
+    }
     public static Rect Clamp(Rect bounds, Rect[] workAreas)
     {
         if (workAreas.Length == 0) return bounds;
@@ -43,7 +90,8 @@ internal static class WindowPlacement
         var clamped = Clamp(bounds,areas);
         if (clamped == bounds) return false;
         double factor = Math.Min(clamped.Width / Math.Max(1,bounds.Width),clamped.Height / Math.Max(1,bounds.Height));
-        if (factor < 1 && window.Content is FrameworkElement root && root.LayoutTransform is ScaleTransform scale)
+        var root=window.Content is ClockView view?view.Root:window.Content as FrameworkElement;
+        if (factor < 1 && root?.LayoutTransform is ScaleTransform scale)
         {
             root.LayoutTransform = new ScaleTransform(scale.ScaleX*factor,scale.ScaleY*factor);
             window.Width *= factor; window.Height *= factor;

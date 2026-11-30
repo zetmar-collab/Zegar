@@ -3,12 +3,12 @@ using System.Globalization;
 
 namespace Zegar;
 
-public sealed record AppearanceProfile(string Name, string BackgroundColor, string FontColor, string FontFamily, double Scale, double Opacity, double TextOpacity, bool Compact)
+public sealed record AppearanceProfile(string Name, string BackgroundColor, string FontColor, string FontFamily, double Scale, double Opacity, double TextOpacity, bool Compact, double CardOpacity = 1, string ClockStyle = "flip", bool ShowHeader = true, bool ShowDate = true, bool ShowWeather = true)
 {
-    public static AppearanceProfile Capture(string name, WidgetSettings settings) => new(name.Trim(),settings.BackgroundColor,settings.FontColor,settings.FontFamily,settings.Scale,settings.Opacity,settings.TextOpacity,settings.Compact);
+    public static AppearanceProfile Capture(string name, WidgetSettings settings) => new(name.Trim(),settings.BackgroundColor,settings.FontColor,settings.FontFamily,settings.Scale,settings.Opacity,settings.TextOpacity,settings.Compact,settings.CardOpacity,settings.ClockStyle,settings.ShowHeader,settings.ShowDate,settings.ShowWeather);
     public AppearanceProfile Normalized()
     {
-        var value = new WidgetSettings { BackgroundColor=BackgroundColor,FontColor=FontColor,FontFamily=FontFamily,Scale=Scale,Opacity=Opacity,TextOpacity=TextOpacity };
+        var value = new WidgetSettings { BackgroundColor=BackgroundColor,FontColor=FontColor,FontFamily=FontFamily,Scale=Scale,Opacity=Opacity,TextOpacity=TextOpacity,CardOpacity=CardOpacity,ClockStyle=ClockStyle,ShowHeader=ShowHeader,ShowDate=ShowDate,ShowWeather=ShowWeather };
         value.Normalize(); return Capture(Name.Length > 60 ? Name[..60] : Name,value) with { Compact=Compact };
     }
     public override string ToString() => Name;

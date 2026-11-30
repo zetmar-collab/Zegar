@@ -1,5 +1,15 @@
 # Historia zmian
 
+## 1.6.0 — 2026-11-30
+- Nowe motywy Analogowy i Minimalistyczny obok dotychczasowego Klapkowego HTC.
+- Krycie tła i kart 0–100%, opcja bez tła, niezależna widoczność tekstu.
+- Pełny podgląd współdzielący widok z rzeczywistym widżetem i wygodniejszy układ najważniejszych ustawień.
+- Przyciąganie podczas przeciągania i ustawianie w czterech rogach bieżącego monitora.
+- Ukrywanie nagłówka, daty i pogody bez pozostawiania pustego miejsca.
+- Pasek odliczania minutnika lub alarmu na widżecie.
+- Rozszerzone profile wyglądu, zgodność starszych ustawień i zachowanie AM/PM przy ukrytej dacie.
+- 61 testów logiki i 44 sprawdzenia WPF, w tym nowe regresje wyglądu, zapisu i przyciągania.
+
 ## 1.5.1 — 2026-11-12
 - Ustawienia podzielone na zakładki Zegar, Pogoda i Wygląd; stały pasek zapisu i rozwijane profile.
 - Wspólne style okien pomocniczych, karty, czytelniejsze nagłówki, przyciski i fokus klawiatury.

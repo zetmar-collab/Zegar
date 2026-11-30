@@ -14,7 +14,7 @@ class Checks
     private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
     static void Check(bool value,string description)
     { if(!value)throw new Exception("FAIL: "+description);Console.WriteLine("PASS: "+description);count++; }
-    static T Field<T>(object target,string name)=>(T)target.GetType().GetField(name,Private|BindingFlags.Public)!.GetValue(target)!;
+    static T Field<T>(object target,string name)=>(T)(target.GetType().GetField(name,Private|BindingFlags.Public)?.GetValue(target) ?? target.GetType().GetProperty(name,Private|BindingFlags.Public)!.GetValue(target))!;
     static object? Call(object target,string name,params object[] args)=>target.GetType().GetMethod(name,Private)!.Invoke(target,args);
     [STAThread]
     static void Main(string[] args)
@@ -89,6 +89,39 @@ class Checks
             Check(primary.Contains(oversize),"Duże okno mieści się w mniejszym obszarze roboczym");
             Check(WindowPlacement.Clamp(new Rect(0,0,100,100),Array.Empty<Rect>())==new Rect(0,0,100,100),"Pusta lista ekranów nie powoduje błędu");
 
+            Check(WindowPlacement.SnapBounds(new Rect(-2545,17,420,382),leftScreen,12,22).Location==new Point(-2548,12),"Przyciąganie działa także na monitorze o ujemnych współrzędnych");
+            var freeBounds=new Rect(200,200,420,382);
+            Check(WindowPlacement.SnapBounds(freeBounds,primary,12,22)==freeBounds,"Przyciąganie nie przesuwa widżetu daleko od krawędzi");
+            var faceView=new ClockView();
+            var faceSettings=new WidgetSettings {Opacity=0,CardOpacity=.25,TextOpacity=.8};
+            faceView.Configure(faceSettings,new DateTime(2026,11,30,15,34,30));
+            Check(faceView.Shell.Background.Opacity==0 && ((Brush)faceView.Resources["Card"]).Opacity==.25 && ((Brush)faceView.Resources["ThemeDigits"]).Opacity==.8,"Tło, karty i cyfry mają niezależne krycie, również przy zerowym tle");
+            double normalHeight=faceView.Root.Height;
+            faceSettings.ShowHeader=faceSettings.ShowDate=faceSettings.ShowWeather=false;faceSettings.ClockStyle="minimal";
+            faceView.Configure(faceSettings,new DateTime(2026,11,30,15,34,30));
+            Check(faceView.HeaderRow.Visibility==Visibility.Collapsed && faceView.DateRow.Visibility==Visibility.Collapsed && faceView.WeatherRow.Visibility==Visibility.Collapsed && faceView.Root.Height<normalHeight && faceView.MinimalFace.Visibility==Visibility.Visible && faceView.FlipClock.Visibility==Visibility.Collapsed,"Tryb minimalistyczny ukrywa wybrane elementy i usuwa puste miejsce");
+            faceSettings.Use24HourClock=false;faceSettings.ShowHeader=true;
+            faceSettings.ClockStyle="flip";faceView.Configure(faceSettings,new DateTime(2026,11,30,15,34,30));
+            Check(faceView.FacePeriod.Visibility==Visibility.Visible && faceView.FacePeriod.Text=="PM","Format 12H zachowuje AM/PM także po ukryciu daty");
+            faceSettings.ClockStyle="analog";faceSettings.Reminder.StartTimer(5,DateTimeOffset.Now);
+            faceView.Configure(faceSettings,DateTime.Now);
+            double reminderHeight=faceView.Root.Height;
+            Check(faceView.AnalogFace.Visibility==Visibility.Visible && faceView.ReminderBadge.Visibility==Visibility.Visible && faceView.ReminderBadge.Content.ToString()!.StartsWith("Minutnik"),"Motyw analogowy pokazuje działające odliczanie bez otwierania okna");
+            faceSettings.Reminder.Ringing=true;faceView.UpdateClock(faceSettings,DateTime.Now);
+            Check(faceView.ReminderBadge.Content.ToString()!.Contains("Czas minął"),"Pasek przypomnienia sygnalizuje wyzwolony alarm");
+            faceSettings.Reminder.Stop();faceView.UpdateClock(faceSettings,DateTime.Now);
+            Check(faceView.ReminderBadge.Visibility==Visibility.Collapsed && faceView.Root.Height<reminderHeight,"Zatrzymanie minutnika zwalnia miejsce w widżecie");
+            var previewEditor=new SettingsWindow(new WidgetSettings(),new WeatherService(http),startupEnabled:false);
+            Field<ComboBox>(previewEditor,"ClockStyleInput").SelectedIndex=1;
+            Field<Slider>(previewEditor,"OpacityInput").Value=0;
+            Field<Slider>(previewEditor,"CardOpacityInput").Value=45;
+            Field<CheckBox>(previewEditor,"ShowWeatherInput").IsChecked=false;
+            var previewView=Field<ClockView>(previewEditor,"PreviewWidget");
+            Check(previewView.AnalogFace.Visibility==Visibility.Visible && previewView.WeatherRow.Visibility==Visibility.Collapsed && previewView.Shell.Background.Opacity==0,"Pełny podgląd reaguje na motyw, krycie i widoczność przed zapisem");
+            WidgetSettings? previewSaved=null;
+            previewEditor.CommitSettingsAsync=(value,_)=>{previewSaved=value;return Task.FromResult<string?>(null);};
+            Call(previewEditor,"Save",previewEditor,new RoutedEventArgs());
+            Check(previewSaved?.ClockStyle=="analog" && previewSaved.CardOpacity==.45 && !previewSaved.ShowWeather && previewSaved.Opacity==0,"Zapis edytora przekazuje wszystkie nowe ustawienia wyglądu");
             var forecast=new ForecastWindow(candidate,()=>Task.CompletedTask);
             forecast.Update(snapshot,"offline");forecast.Update(snapshot,"offline");forecast.Close();
             Check(Field<StackPanel>(forecast,"days").Children.OfType<TextBlock>().Any(text=>text.Text.Contains("niedostępna")),"Prognoza bez danych dziennych obsługuje pamięć offline");
